@@ -74,9 +74,9 @@ class Pdf:
         else:
             d = -28.5
         # red note from the shed, on every page
-        if i["note"]: self.t(337.8, 67.6 + d, i["note"], "an", 9, color=RED)            # LKB (ESCO GATE 2) above the port
+        if i["note"]: self.t(339.0, 66.2 + d, i["note"], "a", 8, color=RED)              # LKB (ESCO GATE 2) above the port
         if i["pod_note"]:                                                                 # LAEM CHABANG / BMT
-            self.t(339.0 + pymupdf.Font(fontfile=FONTS["a"]).text_length(i["pod"], 8) + 3, 81.9 + d, i["pod_note"], "t", 8.5, color=RED)
+            self.t(339.0 + pymupdf.Font(fontfile=FONTS["a"]).text_length(i["pod"], 8) + 3, 81.9 + d, i["pod_note"], "a", 8, color=RED)
         for x, y, s, f in ((34.5, 66.2, "VESSEL & VOYAGE", "ab"), (123.2, 66.2, i["vessel"], "a"),
                            (440.8, 66.2, "NATIONALITY  OF SHIP", "ab"), (631.3, 67.8, "ARRIVAL DATE", "ab"),
                            (727.9, 67.8, "01/01/1900", "a"), (34.5, 81.9, "PORT OF LOADING", "ab"), (123.2, 81.9, i["pol"], "a"),
@@ -215,7 +215,7 @@ def cntrs_header(pg, head, deliv, note):
                        (573.1, 78.6, "Port Of Discharge", "ab"), (651.5, 78.6, head["pod"], "a"),
                        (693.5, 78.6, "Port Of Delivery", "ab"), (764.9, 78.6, deliv, "a")):
         tx(pg, x, y, s, f, 8.5)
-    if note: tx(pg, 795.8, 80.0, note, "an", 10, color=RED)                    # THLKR /GATE 2
+    if note: tx(pg, 764.9 + pymupdf.Font(fontfile=FONTS["a"]).text_length(deliv, 8.5) + 2, 78.6, note, "a", 8.5, color=RED)  # THLKR /GATE 2
     for y in (92.4, 111.9): pg.draw_line((33.0, y), (816.0, y), width=0.5)
     for x, s in ((39.8, "CONTAINER NO."), (106.0, "ITEM"), (138.8, "TYPE"), (180.2, "SIZE"), (297.4, "CONSIGNEE"),
                  (437.0, "GROSS WEIGHT"), (520.5, "STATUS"), (571.5, "POL"), (615.5, "REMARK")):
@@ -292,14 +292,20 @@ def write_cntrs(path, cn_file, gate, date):
         d = S.SHED_DELIVERY.get(c["shed"], head["deliv"]) if head["deliv"] == head["pod"] else head["deliv"]
         cons = " ".join(c["cons"])
         own = "" if S.HALRE.search(cons) else S.soc_owner(cons)
-        sect.setdefault((own != "", rank.get(d, 99), d, own), {}).setdefault((c["shed"], c["shedname"]), []).append(c)
+        # HEUNG A empty (4=MTY): a list of its own like THLKR, red EMPTY beside Port Of Delivery
+        mty = not own and (c["status"].startswith("4=") or "MTY" in c["status"])
+        key = (False, rank["EMPTY"], d, "EMPTY") if mty else (own != "", rank.get(d, 99), d, own)
+        sect.setdefault(key, {}).setdefault((c["shed"], c["shedname"]), []).append(c)
     doc, out = pymupdf.open(), []
     for (soc, _, d, own), sh in sorted(sect.items()):
-        sheds = [(s, nm, cs) for (s, nm), cs in sorted(sh.items(), key=lambda x: int(x[0][0] or 0))]
+        mty = own == "EMPTY"
+        if mty: soc = False
+        sheds = [(s, nm, sorted(cs, key=lambda c: (c["size"], c["cntr"])) if mty else cs)
+                 for (s, nm), cs in sorted(sh.items(), key=lambda x: int(x[0][0] or 0))]
         n = cntrs_section(doc, head, d, sheds, "" if soc else HAL_TAX, head["recv"], date,
-                          f"/GATE {gate}" if d == "THLKR" and not soc else "")
+                          f"/GATE {gate}" if d == "THLKR" and not soc and not mty else "")
         cnt = sum(len(cs) for _, _, cs in sheds)
-        out.append(f"{own or 'HEUNG A'} {d}: {cnt} CNTRS, {n} page(s)")
+        out.append(f"{'HEUNG A ' + d + ' EMPTY (4=MTY)' if mty else (own or 'HEUNG A') + ' ' + d}: {cnt} CNTRS, {n} page(s)")
     doc.subset_fonts(); doc.save(path, garbage=3, deflate=True)
     return out
 
