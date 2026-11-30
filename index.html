@@ -56,6 +56,7 @@
   .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 14px 0; }
   .hint { color: #555; font-size: 14px; margin-top: 8px; text-align: right; }
   .hint.stale { color: #b00; font-weight: 600; }
+  #dlMsg { margin: 0 0 0 8px; align-self: center; } #dlMsg.ok { color: var(--green); font-weight: 600; } #dlMsg.ng { color: #b00; font-weight: 600; }
   select { font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid #c7ccd6; border-radius: 8px; width: 100%; background: #fff; }
   .tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
   table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
@@ -155,6 +156,7 @@
     <div class="toolbar">
       <button id="download">ดาวน์โหลดทั้งหมด</button>
       <span id="dlFiles" style="display:contents"></span>
+      <span id="dlMsg" class="hint"></span>
     </div>
     <div class="preview" id="preview"></div>
   </section>
@@ -165,7 +167,7 @@
     <div class="page" id="vPage"></div>
   </div>
 </main>
-<footer><a href="https://github.com/Rattanao/Sum-edi">github.com/Rattanao/Sum-edi</a> · เวอร์ชัน 2026-11-27a</footer>
+<footer><a href="https://github.com/Rattanao/Sum-edi">github.com/Rattanao/Sum-edi</a> · เวอร์ชัน 2026-11-30a</footer>
 
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -1166,7 +1168,7 @@ function runChecks(port, vessel = "", allBls = {}, attPages = []) {
 const staffNow = () => ({ name: $("stName").value.trim(), position: $("stPos").value.trim(), tel: $("stTel").value.trim() });
 
 async function run() {
-  $("msg").textContent = "";
+  $("msg").textContent = ""; $("dlMsg").textContent = "";
   if (!mfFiles().length) { report = null; $("result").classList.add("hidden"); update(); return; }
   try {
     const { vessel, port, bls, gt } = readMfAll(mfFiles());
@@ -1371,7 +1373,53 @@ $("tbody").onclick = e => { const tr = e.target.closest("tr.g"); if (tr) $("bl" 
 // every document of the last Process: SUM-EDI, SUMMARY, MF-<DELIVERY> …, CNTRS
 const docs = () => report ? [{ name: "SUM-EDI.pdf", bytes: report.edi }, { name: "SUMMARY.pdf", bytes: report.sum }, ...report.split] : [];
 $("dlFiles").onclick = e => { const b = e.target.closest("button[data-d]"); if (b) { const d = docs()[+b.dataset.d]; save(d.bytes, d.name); } };
-$("download").onclick = async () => { for (const d of docs()) { save(d.bytes, d.name); await new Promise(r => setTimeout(r, 600)); } };
+// Download all: choose the folder once, every file is written into it (Chrome / Edge);
+// other browsers get one ZIP with every file instead of one save per file
+const CRC = (() => { const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = t[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }; })();
+function zipStore(files) {                       // ZIP without compression (PDFs are compressed already)
+  const enc = new TextEncoder(), parts = [], dir = []; let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = new Uint8Array(f.bytes), crc = CRC(data);
+    const h = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, name.length, 2]]
+      .forEach(([o, v, n]) => n === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    const c = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4],
+     [28, name.length, 2], [42, off, 4]].forEach(([o, v, n]) => n === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+    parts.push(h, name, data); dir.push(c, name); off += 30 + name.length + data.length;
+  }
+  const size = dir.reduce((s, x) => s + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [8, files.length, 2], [10, files.length, 2], [12, size, 4], [16, off, 4]]
+    .forEach(([o, v, n]) => n === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+  return new Blob([...parts, ...dir, e], { type: "application/zip" });
+}
+$("download").onclick = async () => {
+  const list = docs(), msg = $("dlMsg");
+  if (!list.length) return;
+  if (!window.showDirectoryPicker) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(zipStore(list));
+    a.download = `SUM-EDI ${(report?.vessel || "").replace(/[\\/:*?"<>|]/g, "").trim()}.zip`.replace(" .zip", ".zip"); a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    msg.className = "hint"; msg.textContent = `${list.length} ไฟล์ในไฟล์ ZIP เดียว`;
+    return;
+  }
+  let dir;
+  try { dir = await window.showDirectoryPicker({ id: "sum-edi", mode: "readwrite", startIn: "downloads" }); }
+  catch (e) { return; }                         // folder not chosen
+  const bad = [];
+  for (const d of list) {
+    try {
+      const w = await (await dir.getFileHandle(d.name, { create: true })).createWritable();
+      await w.write(d.bytes); await w.close();
+    } catch (e) { bad.push(d.name); }           // e.g. the old file is open in a PDF reader
+  }
+  msg.className = bad.length ? "hint ng" : "hint ok";
+  msg.textContent = `บันทึก ${list.length - bad.length}/${list.length} ไฟล์ลงโฟลเดอร์ ${dir.name}` +
+    (bad.length ? ` — บันทึกไม่ได้: ${bad.join(", ")} (ปิดไฟล์ที่เปิดค้างแล้วกดอีกครั้ง)` : "");
+};
 loadStaff(); showSig();
 </script>
 </body>
