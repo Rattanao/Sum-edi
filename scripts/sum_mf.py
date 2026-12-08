@@ -18,7 +18,7 @@ LETTERHEAD = os.path.join(ASSETS, "letterhead.png")   # colour letterhead, clean
 SIGNATURE = os.path.join(ASSETS, "signature.png")  # local only, not in git
 
 BLRE = re.compile(r"^HASL[A-Z0-9]{10,16}$")  # up to 3-letter house suffix: HASLC01261001955ZZA
-CNRE = re.compile(r"\b([A-Z]{4}\d{7})\b")
+CNRE = re.compile(r"\b([A-Z]{4}\d{7})\b(?!/)")   # not EXIM0100274/2026 (a document no. in the description)
 num = lambda t: float(t.replace(",", ""))
 COUNTRY = {"MM": "MYANMAR", "LA": "LAOS", "MY": "MALAYSIA", "KH": "CAMBODIA", "VN": "VIETNAM", "CN": "CHINA"}
 # DELIVERY: "Port Of Delivery" of the CNTRS page; when that is the port of discharge, the shed tells the terminal
