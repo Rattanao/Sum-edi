@@ -167,7 +167,7 @@
     <div class="page" id="vPage"></div>
   </div>
 </main>
-<footer><a href="https://github.com/Rattanao/Sum-edi">github.com/Rattanao/Sum-edi</a> · เวอร์ชัน 2026-12-08a</footer>
+<footer><a href="https://github.com/Rattanao/Sum-edi">github.com/Rattanao/Sum-edi</a> · เวอร์ชัน 2026-12-13a</footer>
 
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -580,7 +580,7 @@ async function buildSumEdi(vessel, port, summ, T, soc, staff) {
   const B = { font: fonts.b };
   const center = (x0, x1, y, s, size = 8.5) => p.text((x0 + x1 - fonts.b.widthOfTextAtSize(s, size)) / 2, y, s, size, B);
   p.text(X[0] + 3, top + 35, "DELIVERY", 8.5, B);
-  center(X[1], X[2], top + 35, "TOTAL CNTRS"); center(X[2], X[3], top + 35, "TOTAL B/L");
+  center(X[1], X[2], top + 35, "TOTAL CNTRS"); center(X[2], X[3], top + 35, "TOTAL DO");
   center(X[3], X[4], top + 14, "TOTAL", 9.5); center(X[3], X[4], top + 29, "GROSS WEIGHT", 9.5);
   center(X[4], X[5], top + 35, "TOTAL PKGS", 9.5);
   let y = body + 14;
@@ -597,7 +597,7 @@ async function buildSumEdi(vessel, port, summ, T, soc, staff) {
     y += rh;
   }
   const yt = body + rh * nrows + 14;
-  center(X[0], X[1], yt, "GRAND TOTAL", 9);
+  p.text(X[0] + 3, yt, "GRAND TOTAL", 9, B);
   p.text(220, yt, String(T.cntrs), 9, { ...B, right: true }); p.text(234, yt, "CNTRS", 9, B);
   center(X[2], X[3], yt, T.bls ? String(T.bls) : "-", 9);
   p.text(X[4] - 6, yt, T.gw ? f3(T.gw) : "-", 9, { ...B, right: true });

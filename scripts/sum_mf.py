@@ -452,7 +452,7 @@ def write_sum_edi(path, vessel, port, summ, T, soc, staff):
     def ctext(x0, x1, y, s, size=8.5, font="tb"):
         w = pymupdf.Font(fontfile=FONTFILES[font]).text_length(s, size); text(pg, (x0 + x1 - w) / 2, y, s, size, font=font)
     text(pg, X[0] + 3, top + 35, "DELIVERY", 8.5, font="tb")
-    ctext(X[1], X[2], top + 35, "TOTAL CNTRS"); ctext(X[2], X[3], top + 35, "TOTAL B/L")
+    ctext(X[1], X[2], top + 35, "TOTAL CNTRS"); ctext(X[2], X[3], top + 35, "TOTAL DO")
     ctext(X[3], X[4], top + 14, "TOTAL", 9.5); ctext(X[3], X[4], top + 29, "GROSS WEIGHT", 9.5)
     ctext(X[4], X[5], top + 35, "TOTAL PKGS", 9.5)
     y = body + 14
@@ -468,7 +468,7 @@ def write_sum_edi(path, vessel, port, summ, T, soc, staff):
         y += rh
     yt = body + rh * nrows + 14
     dash = lambda n, f="{:,}": f.format(n) if n else "-"
-    ctext(X[0], X[1], yt, "GRAND TOTAL", 9)
+    text(pg, X[0] + 3, yt, "GRAND TOTAL", 9, font="tb")
     text(pg, 220, yt, f"{T['cntrs']}", 9, right=True, font="tb"); text(pg, 234, yt, "CNTRS", 9, font="tb")
     ctext(X[2], X[3], yt, dash(T["bls"]), 9)
     text(pg, X[4] - 6, yt, dash(T["gw"], "{:,.3f}"), 9, right=True, font="tb")
